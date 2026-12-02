@@ -96,7 +96,7 @@ for (const host of ['st', 'tt']) test(host + ': the main search keeps matching m
     await waitOrder(originalOrder);
     assert.equal(await closed('乙'), true);
     assert.equal(await closed('丙'), true);
-    assert.deepEqual(await cards('乙'), ['shared', 'noted-key']);
+    assert.deepEqual(await cards('乙'), [], 'a restored collapsed group defers its cards');
 
     await search.fill('fixture-title');
     await waitOrder(['甲']);
@@ -110,5 +110,8 @@ for (const host of ['st', 'tt']) test(host + ': the main search keeps matching m
     assert.equal(await closed('乙'), true);
     await flush();
     assert.deepEqual(stores.get('one').values, snapshot);
+    await heading('乙').press('Enter');
+    await section('乙').locator('.catalog-config-card').first().waitFor();
+    assert.deepEqual(await cards('乙'), ['shared', 'noted-key']);
     await assertConnection();
   }, { viewport: { width: 390, height: 844 }, hasTouch: true }));

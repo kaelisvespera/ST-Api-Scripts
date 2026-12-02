@@ -33,6 +33,27 @@ test('malformed, stale and duplicate optional order data is ignored safely', () 
   assert.deepEqual(plain(normalized.groupOrders), [{ groupId: 'a', entryIds: ['three'] }]);
   old.groupOrders = 'broken'; assert.deepEqual(ids(api.validateCatalog(old), 'a'), ['one','two','three']);
 });
+test('batch grouping preserves membership and each label’s saved order across successive renders', () => {
+  const catalog = fixture();
+  catalog.groups.push({ id: 'empty', name: 'Empty' });
+  catalog.entries[0].groupIds.push('a');
+  catalog.entries[2].groupIds = [];
+  catalog.groupOrders = [
+    { groupId: 'a', entryIds: ['gone', 'two', 'two', 'three'] },
+    { groupId: 'a', entryIds: ['one'] },
+    { groupId: null, entryIds: ['three'] },
+  ];
+  const byGroup = api.groupedCatalogEntries(catalog);
+  assert.deepEqual(Array.from(byGroup.keys()), [null, 'a', 'b', 'empty']);
+  assert.deepEqual(Array.from(byGroup.values(), rows => Array.from(rows, row => row.id)),
+    [['three'], ['two', 'one'], ['one', 'two'], []]);
+  assert.equal(byGroup.get('a')[0], catalog.entries[1]);
+  delete catalog.groupOrders;
+  catalog.entries[1].groupIds = [];
+  const updated = api.groupedCatalogEntries(catalog);
+  assert.deepEqual(Array.from(updated.values(), rows => Array.from(rows, row => row.id)),
+    [['two', 'three'], ['one'], ['one'], []]);
+});
 test('merge retains local order without false conflicts and appends incoming-only rows in their order', () => {
   const local = api.reorderGroupEntries(fixture(), 'a', ['two','one','three']);
   const incoming = fixture(); incoming.entries.push(...['four','five'].map(id => ({ ...incoming.entries[0], id })));

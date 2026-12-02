@@ -11,6 +11,9 @@ const imageIcons = [
   ['gpt', 'GPT', 'png', 2000 / 2026],
   ['grok', 'Grok', 'png', 1],
   ['qwen', 'Qwen千问', 'svg+xml', 2500 / 2471],
+  ['glm', 'GLM', 'svg+xml', 1],
+  ['kimi', 'Kimi', 'svg+xml', 1],
+  ['minimax', 'MiniMax', 'svg+xml', 1],
 ];
 const alignmentGroups = [[undefined, '色点'], ['claude', 'Claude'], ['gemini', 'Gemini'], ['deepseek', 'DeepSeek'],
   ...imageIcons].map(([icon, name], index) => ({
@@ -33,7 +36,8 @@ async function assertAlignedMarkers(pane, tab) {
       const css = getComputedStyle(marker);
       return { label: name.left - rail.right, center: box.left + box.width / 2 - rail.right,
         railGap: box.left - rail.right, labelGap: name.left - box.right,
-        width: box.width, height: box.height, fontSize: parseFloat(css.fontSize), mask: css.maskImage, image: marker.matches('img') };
+        width: box.width, height: box.height, fontSize: parseFloat(css.fontSize), mask: css.maskImage, image: marker.matches('img'),
+        kimi: marker.classList.contains('catalog-tag-icon--kimi'), filter: css.filter };
     }));
     assert.equal(metrics.length, alignmentGroups.length);
     const [dot, ...icons] = metrics;
@@ -47,6 +51,7 @@ async function assertAlignedMarkers(pane, tab) {
     for (const [index, icon] of icons.entries()) {
       if (index < 3) assert.notEqual(icon.mask, 'none');
       else assert.equal(icon.image, true);
+      if (icon.kimi) assert.equal(icon.filter === 'none', mode === 'light', 'Kimi lettering follows the surface');
       assert.ok(Math.abs(icon.width - icon.fontSize) < 0.1 && Math.abs(icon.height - icon.fontSize) < 0.1);
     }
   }
@@ -152,7 +157,7 @@ for (const mode of ['st', 'tt']) test(mode + ': tag icons can be created, change
     assert.equal(await editor.getByRole('radio', { name: label, exact: true }).isChecked(), true);
   }
   await open();
-  await group.locator('summary img.catalog-tag-icon--qwen').waitFor();
+  await group.locator('summary img.catalog-tag-icon--minimax').waitFor();
   const data = dialog(tab, '数据');
   let exported;
   if (mode === 'tt') {
@@ -166,14 +171,14 @@ for (const mode of ['st', 'tt']) test(mode + ': tag icons can be created, change
     for (const [id, label] of imageIcons) {
       assert.equal(groups.find(group => group.name === '对齐夹具 ' + label).icon, id);
     }
-    assert.equal(groups.find(group => group.name === name).icon, 'qwen');
+    assert.equal(groups.find(group => group.name === name).icon, 'minimax');
     await button(data, '关闭').click();
   } else {
     await button(main, '设置').click();
   }
   await button(settings, '标签设置').click();
   await button(tag, '重命名或改色').click();
-  assert.equal(await editor.getByRole('radio', { name: 'Qwen千问', exact: true }).isChecked(), true);
+  assert.equal(await editor.getByRole('radio', { name: 'MiniMax', exact: true }).isChecked(), true);
   await editor.getByRole('radio', { name: '色点' }).check();
   await button(editor, '保存').click();
   await tag.locator('.category-color-dot').waitFor();
@@ -188,7 +193,7 @@ for (const mode of ['st', 'tt']) test(mode + ': tag icons can be created, change
     await dialog(tab, '导入方式').getByRole('button', { name: /替换导入/ }).click();
     await data.getByText('已替换导入配置。', { exact: true }).waitFor();
     await flush();
-    assert.equal(savedTag().icon, 'qwen');
+    assert.equal(savedTag().icon, 'minimax');
     assert.equal(savedTag().color, color);
     await button(data, '关闭').click();
     await button(settings, '关闭').click();

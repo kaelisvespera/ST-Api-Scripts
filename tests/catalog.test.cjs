@@ -134,7 +134,8 @@ test('catalog round trip keeps tag colors and supported icons and ignores an unk
     { id: 'b', name: 'Gemini 标签', color: '#345678', icon: 'gemini' },
     { id: 'c', name: '旧标签', color: '#abcdef' },
     { id: 'deepseek', name: 'DeepSeek 标签', color: '#2d217a', icon: 'deepseek' },
-    ...[['doubao', '豆包'], ['gpt', 'GPT'], ['grok', 'Grok'], ['qwen', 'Qwen千问']].map(([icon, name]) =>
+    ...[['doubao', '豆包'], ['gpt', 'GPT'], ['grok', 'Grok'], ['qwen', 'Qwen千问'],
+      ['glm', 'GLM'], ['kimi', 'Kimi'], ['minimax', 'MiniMax']].map(([icon, name]) =>
       ({ id: icon, name, icon, color: '#896dba' })),
     { id: 'd', name: '外部样式', color: '#fedcba', icon: 'https://invalid.example/icon.svg' },
   ] };
@@ -494,7 +495,10 @@ for (const mode of ['st', 'tt']) {
     assert.deepEqual(plain(fixture.getState()), before);
     assert.equal(storage.catalog.entries.length, 2);
     fixture.failWrite = false;
+    await storage.setGroupCollapsed('group-a', true);
+    assert.deepEqual(JSON.parse(fixture.getState().values[keyV2]), JSON.parse(before.values[keyV2]));
     await storage.update(catalog => ({ ...catalog, entries: catalog.entries.slice(1) }));
+    await storage.setThemePreferences({ followHost: false, manual: 'dark' });
     assert.deepEqual(modelKeys((await fixture.open()).catalog), [['same-model', 'fixture-key-b']]);
   });
 

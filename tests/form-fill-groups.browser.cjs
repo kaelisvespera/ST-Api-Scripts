@@ -54,7 +54,7 @@ test('the form fill picker shows ordered groups, searches all entries and preser
 
     assert.deepEqual(await groupNames(), ['未分类', '乙组', '甲组']);
     assert.deepEqual(await rows('乙组'), ['[示例站点] 乙组专属模型', '[示例站点] 共用模型']);
-    assert.deepEqual(await rows('甲组'), ['[示例站点] 甲组专属模型', '[示例站点] 共用模型']);
+    assert.deepEqual(await rows('甲组'), [], 'collapsed picker groups defer row creation');
     assert.equal(await group('乙组').locator('summary .catalog-tag-icon--gemini').count(), 1);
     assert.equal(await group('甲组').locator('summary .catalog-tag-icon--deepseek').count(), 1);
     assert.equal(await group('甲组').evaluate(el => el.open), false);
@@ -71,6 +71,8 @@ test('the form fill picker shows ordered groups, searches all entries and preser
 
     await group('甲组').locator('summary').press('Enter');
     assert.equal(await group('甲组').evaluate(el => el.open), true);
+    await group('甲组').getByRole('button', { name: /填入.*共用模型/ }).waitFor();
+    assert.deepEqual(await rows('甲组'), ['[示例站点] 甲组专属模型', '[示例站点] 共用模型']);
     await group('甲组').getByRole('button', { name: /填入.*共用模型/ }).click();
     await picker.waitFor({ state: 'hidden' });
     assert.equal(await url.inputValue(), shared.url);

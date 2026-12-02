@@ -12,6 +12,7 @@ const credentialRef = row => row.credentialId ? 'id:' + row.credentialId : 'key:
 const groupIconNames = new Map([
   ['claude', 'Claude'], ['gemini', 'Gemini'], ['deepseek', 'DeepSeek'],
   ['doubao', '豆包'], ['gpt', 'GPT'], ['grok', 'Grok'], ['qwen', 'Qwen千问'],
+  ['glm', 'GLM'], ['kimi', 'Kimi'], ['minimax', 'MiniMax'],
 ]);
 const isGroupIcon = value => groupIconNames.has(value);
 const entryExtraFields = ['includeBody', 'excludeBody', 'includeHeaders'];
@@ -86,13 +87,35 @@ function normalizeGroupOrders(catalog) {
   return { ...catalog, groupOrders };
 }
 
+function rowsInSavedOrder(rows, entryIds) {
+  if (!entryIds?.length) return rows;
+  const remaining = new Map(rows.map(row => [row.id, row]));
+  const ordered = [];
+  for (const id of entryIds) {
+    const row = remaining.get(id);
+    if (row) {
+      ordered.push(row);
+      remaining.delete(id);
+    }
+  }
+  return [...ordered, ...remaining.values()];
+}
+
+function groupedCatalogEntries(catalog) {
+  const byGroup = new Map([[null, []], ...catalog.groups.map(group => [group.id, []])]);
+  for (const row of catalog.entries) {
+    for (const id of new Set(row.groupIds.length ? row.groupIds : [null])) byGroup.get(id)?.push(row);
+  }
+  for (const { groupId, entryIds } of normalizeGroupOrders(catalog).groupOrders ?? []) {
+    byGroup.set(groupId, rowsInSavedOrder(byGroup.get(groupId), entryIds));
+  }
+  return byGroup;
+}
+
 function orderedGroupEntries(catalog, groupId) {
   const rows = catalog.entries.filter(row => groupId === null ? !row.groupIds.length : row.groupIds.includes(groupId));
-  const order = normalizeGroupOrders(catalog).groupOrders?.find(order => order.groupId === groupId)?.entryIds ?? [];
-  const byId = new Map(rows.map(row => [row.id, row]));
-  const result = order.filter(id => byId.has(id)).map(id => byId.get(id));
-  const placed = new Set(result.map(row => row.id));
-  return [...result, ...rows.filter(row => !placed.has(row.id))];
+  const order = normalizeGroupOrders(catalog).groupOrders?.find(order => order.groupId === groupId);
+  return rowsInSavedOrder(rows, order?.entryIds);
 }
 
 function reorderGroupEntries(catalog, groupId, visibleIds) {
@@ -279,15 +302,14 @@ function mergeCatalogs(local, incoming, legacy = false) {
   if (local.groupOrders || incoming.groupOrders) {
     // Local ordering wins; incoming-only rows append in the incoming order.
     // Map both group and entry IDs after conflict copies have been resolved.
-    merged.groupOrders = [null, ...groups.map(group => group.id)].map(groupId => {
-      const existing = orderedGroupEntries(local, groupId).map(row => row.id);
-      const added = [];
-      for (const sourceId of [null, ...incoming.groups.map(group => group.id)]) {
-        if ((sourceId === null ? null : groupIds.get(sourceId)) !== groupId) continue;
-        added.push(...orderedGroupEntries(incoming, sourceId).map(row => ids.get(row.id)));
-      }
-      return { groupId, entryIds: labels([...existing, ...added]) };
-    });
+    const localGroups = groupedCatalogEntries(local);
+    const mergedIds = new Map([null, ...groups.map(group => group.id)].map(groupId =>
+      [groupId, (localGroups.get(groupId) ?? []).map(row => row.id)]));
+    for (const [sourceId, rows] of groupedCatalogEntries(incoming)) {
+      const target = mergedIds.get(sourceId === null ? null : groupIds.get(sourceId));
+      for (const row of rows) target.push(ids.get(row.id));
+    }
+    merged.groupOrders = Array.from(mergedIds, ([groupId, entryIds]) => ({ groupId, entryIds }));
     merged = normalizeGroupOrders(merged);
   }
   return pruneKeyNotes(merged);
@@ -427,4 +449,4 @@ async function sendCatalogTest(config, request) {
   return output;
 }
 
-export { orderedGroupEntries, reorderGroupEntries, emptyCatalog, readCatalog, migrateCatalog, mergeCatalogs, validateCatalog, discoverModels };
+export { groupedCatalogEntries, orderedGroupEntries, reorderGroupEntries, emptyCatalog, readCatalog, migrateCatalog, mergeCatalogs, validateCatalog, discoverModels };

@@ -41,8 +41,11 @@ async function openCatalogStorage(host, context, browserStorage) {
     sync: { revision: null, pending: false },
   };
   let pendingWrite = Promise.resolve();
+  let serializedState;
   const persist = async (next, extra = {}) => {
-    const nextValues = { ...values, ...extra, [catalogKey]: JSON.stringify(next) };
+    // UI preferences and connection metadata share the envelope with the catalog.
+    const encoded = next === state && serializedState !== undefined ? serializedState : JSON.stringify(next);
+    const nextValues = { ...values, ...extra, [catalogKey]: encoded };
     const value = { version: 1, values: nextValues };
     if (store) {
       try { await store.setJson({ ...storageEntry, value }); }
@@ -60,6 +63,7 @@ async function openCatalogStorage(host, context, browserStorage) {
     }
     values = nextValues;
     state = next;
+    serializedState = encoded;
   };
   const transact = fn => {
     pendingWrite = pendingWrite.catch(() => {}).then(fn);

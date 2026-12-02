@@ -7,7 +7,7 @@ function mountCatalogFormFill(host, showPicker) {
   const setTextAreaValue = TextArea?.prototype && Object.getOwnPropertyDescriptor(TextArea.prototype, 'value')?.set;
   if (!setValue) return;
   const ownUI = '.st-api-manager, .catalog-form-fill-trigger, #st-api-manager-extension-button';
-  const excluded = ownUI + ', #openai_settings, #rm_api_block, #send_form, #chat, #send_textarea, '
+  const excluded = ownUI + ', .tt-mcp-add-form, #openai_settings, #rm_api_block, #send_form, #chat, #send_textarea, '
     + '#api_settings, #api_connections, #extensions_url, #extensions_api_key, #custom_api_url_text, '
     + '#api_key_custom, #api_key_openai, #api_key_deepseek, #api_key_makersuite, [inert], [aria-hidden="true"]';
   const myriadKnotsVectorScope = 'details#qqj-settings-vector-api.qqj-vector-api-settings';

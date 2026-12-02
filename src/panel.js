@@ -539,6 +539,19 @@ function mountCatalogPanel(host, storage, connection) {
     layer.style.setProperty('backdrop-filter', 'none', 'important');
     layer.style.setProperty('-webkit-backdrop-filter', 'none', 'important');
   }
+  // Collapsed groups need a heading, but no card controls or resize observers until opened.
+  function renderOnFirstOpen(details, render) {
+    if (details.open) {
+      render();
+      return;
+    }
+    function onToggle() {
+      if (!details.open || !details.isConnected) return;
+      details.removeEventListener('toggle', onToggle);
+      render();
+    }
+    details.addEventListener('toggle', onToggle);
+  }
   function refresh() {
     resetDisclosures();
     const catalog = storage.catalog;
@@ -563,9 +576,10 @@ function mountCatalogPanel(host, storage, connection) {
     list.classList.toggle('catalog-sticky-expanded', stickyExpandedGroups);
     panel.append(list);
     const sections = [{ id: unassigned, name: '未分类' }, ...groups];
+    const byGroup = groupedCatalogEntries(catalog);
     for (const section of sections) {
       const isUnassigned = section.id === unassigned;
-      const orderedRows = orderedGroupEntries(catalog, isUnassigned ? null : section.id);
+      const orderedRows = byGroup.get(isUnassigned ? null : section.id);
       const rows = matching ? orderedRows.filter(row => matching.has(row.id)) : orderedRows;
       if (sortingGroup === section.id && (!rows.length || groupCollapsed.has(section.id))) sortingGroup = undefined;
       if (!rows.length && (matching || isUnassigned)) continue;
@@ -633,6 +647,11 @@ function mountCatalogPanel(host, storage, connection) {
           if (targetTop < bottom) main.scroll.scrollBy({ top: targetTop - bottom - 4, behavior: 'instant' });
         });
       }
+      const cards = make('div', 'secretKeyManagerList');
+      renderOnFirstOpen(drawer, () => {
+        if (rows.length) cards.append(...rows.map(row => rowNode(row, isUnassigned ? undefined : section, presentations.get(row.id), drawer)));
+        else cards.append(make('p', 'st-orb-empty-state', '此标签暂无配置'));
+      });
       drawer.addEventListener('toggle', () => {
         if (!drawer.isConnected) return;
         const changed = groupCollapsed.has(section.id) === drawer.open;
@@ -658,9 +677,6 @@ function mountCatalogPanel(host, storage, connection) {
         if (!matching && changed) void storage.setGroupCollapsed(isUnassigned ? null : section.id, !drawer.open)
           .catch(error => { main.status.textContent = error.message; });
       });
-      const cards = make('div', 'secretKeyManagerList');
-      if (rows.length) cards.append(...rows.map(row => rowNode(row, isUnassigned ? undefined : section, presentations.get(row.id), drawer)));
-      else cards.append(make('p', 'st-orb-empty-state', '此标签暂无配置'));
       if (rows.length && sortingGroup === section.id) sortable(main, cards, rows.map(row => ({ id: row.id, name: row.model || row.site })), (ids, movedId) => {
         save(main, catalog => reorderGroupEntries(catalog, isUnassigned ? null : section.id, ids),
           '已保存此分组内的顺序。', () => {
@@ -1219,8 +1235,9 @@ function mountCatalogPanel(host, storage, connection) {
         const searchable = [row.site, row.model, keyLabel, keyNote, row.modelNote, alias].join(' ').toLowerCase();
         return terms.every(term => searchable.includes(term));
       }).map(row => row.id));
+      const byGroup = groupedCatalogEntries(catalog);
       for (const group of [{ id: unassigned, name: '未分类' }, ...catalog.groups]) {
-        const rows = orderedGroupEntries(catalog, group.id === unassigned ? null : group.id)
+        const rows = byGroup.get(group.id === unassigned ? null : group.id)
           .filter(row => matching.has(row.id));
         if (!rows.length) continue;
         const section = make('details', 'catalog-fill-group');
@@ -1235,7 +1252,7 @@ function mountCatalogPanel(host, storage, connection) {
         arrow.classList.add('catalog-fill-group-arrow');
         header.append(title, make('small', 'category-count', '(' + rows.length + ')'), arrow);
         const items = make('div', 'catalog-fill-group-rows');
-        items.append(...rows.map(renderRow));
+        renderOnFirstOpen(section, () => items.append(...rows.map(renderRow)));
         section.append(header, items);
         section.addEventListener('toggle', () => {
           if (terms.length || !section.isConnected) return;

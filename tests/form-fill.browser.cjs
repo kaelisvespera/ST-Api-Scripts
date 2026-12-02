@@ -155,6 +155,31 @@ test('ambiguous pairs are rejected, and a replaced field cannot use an old picke
     await assertConnection();
   }));
 
+test('TT MCP server and header fields never offer chat API credentials', { timeout: 30000 }, () =>
+  withBrowser('tt', async ({ tab, open, assertConnection }) => {
+    await open();
+    await button(dialog(tab, 'API 管理器'), '关闭').click();
+    await tab.evaluate(() => {
+      const popup = document.createElement('dialog');
+      popup.innerHTML = '<div class="tt-mcp-add-form">' +
+        '<label>Endpoint<input id="tt-mcp-add-endpoint" inputmode="url"></label>' +
+        '<div class="tt-mcp-header-row"><input aria-label="Header name" placeholder="x-api-key">' +
+        '<input type="password" aria-label="Header value"></div></div>' +
+        '<label>API Key<input id="ordinary-plugin-key" type="password"></label>';
+      document.body.append(popup);
+      popup.showModal();
+    });
+    const trigger = button(tab, '填入 API');
+    const fields = tab.locator('.tt-mcp-add-form input');
+    for (const field of await fields.all()) {
+      await field.click();
+      assert.equal(await trigger.count(), 0);
+    }
+    await tab.locator('#ordinary-plugin-key').click();
+    assert.equal(await trigger.count(), 1);
+    await assertConnection();
+  }));
+
 test('normal login and native ST credential fields do not offer plugin filling', { timeout: 30000 }, () =>
   withBrowser('st', async ({ tab, open, assertConnection }) => {
     await open();

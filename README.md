@@ -1,10 +1,12 @@
 # ST-Api-Scripts
 
-SillyTavern（ST）与 TauriTavern 2.4（TT）的 API 配置管理器。本文对应 **2.2.35**。
+SillyTavern（ST）与 TauriTavern（TT）的 API 配置管理器。本文对应 **2.2.36**。
 
 ## 使用
 
-原生扩展通过酒馆的「扩展 → 安装扩展」安装，地址为 [kaelisvespera/ST-Api-Scripts](https://github.com/kaelisvespera/ST-Api-Scripts)。升级时先停用旧 API 管理器脚本，再刷新酒馆。原有配置无需删除。通过魔法棒扩展菜单的「API 管理」打开，也可使用 `/st-api-manager`。在「设置 → 数据 → 入口设置」选择魔法棒、QR（Quick Reply）或同时启用。QR 使用酒馆的 Quick Reply 功能；该功能不可用或未启用时，魔法棒入口会保留。
+已核对 TT 2.5.1 的扩展存储和聊天补全接口。管理器跳过 MCP 服务器编辑表单，其中的请求头和凭据由 TT 管理。原有配置可继续使用。
+
+原生扩展通过酒馆的「扩展 → 安装扩展」安装，地址为 [kaelisvespera/ST-Api-Scripts](https://github.com/kaelisvespera/ST-Api-Scripts)。升级时先停用旧 API 管理器脚本，再刷新酒馆。通过魔法棒扩展菜单的「API 管理」打开，也可使用 `/st-api-manager`。在「设置 → 数据 → 入口设置」选择魔法棒、QR（Quick Reply）或同时启用。QR 使用酒馆的 Quick Reply 功能；该功能不可用或未启用时，魔法棒入口会保留。
 
 - 主面板提供「API 管理」「检测」和「设置」，配置按标签折叠展示。每个分组和「未分类」的展开状态保存在当前酒馆，重启后恢复。通过「API 管理」可新增或编辑一个站点的多把 Key 和多个模型。点击遮罩返回上一级。在主面板点击遮罩会退出管理器。
 - 主面板搜索支持模型 ID、原条目标题、模型备注和密钥备注。只显示命中的配置及其标签分组，清空搜索恢复原来的折叠状态。
@@ -14,7 +16,7 @@ SillyTavern（ST）与 TauriTavern 2.4（TT）的 API 配置管理器。本文�
 - 在密钥掩码下方填写「密钥备注」，在各个模型 ID 下方填写「模型备注」。例如给一把 Key 写「CCMAX」，再给它下面的某个模型写「0.5/次」。同一配置组内同一条密钥记录的模型共享密钥备注，每条模型各自保存模型备注。清空后点「保存」可移除备注。旧「条目备注」仍可在单条编辑中使用。
 - 卡片上方显示模型、当前组名和两级备注。组名与备注同字号，长内容默认收起为一行。卡片有截断的文字、换行备注或未显示的原标题时，点模型名或右侧箭头一次即可展开。短卡片直接显示全部信息。五个原有图标按钮集中在底部同一排，未分类卡片沿用四个适用操作。日常模式可点卡片空白处快速应用。展开的信息可直接选取和复制。当前应用的卡片有绿色边框、浅层底色和「✓ 已应用」标记。默认跟随 ST／TT 的底色、文字色与强调色，并调整对比度以保持可读。当前应用模型所在的分组也有绿色边框、对应主题底色和「✓ 已应用」标记，收起时仍可辨认。手机暗色模式用低饱和的绿色边框和深底标记。其他分组标题使用独立的主题底色与细边。分组名和计数采用正文色，自定义标签的原色保留在带轮廓的色条和色点中。色点和图标共用同宽位置，让组名对齐。TT 桌面宽窗口会拉开分组色标、文字和操作按钮的间距。
 - 「设置 → 主题设置」可关闭跟随模式并选择「日间」或「夜间」。开启跟随模式时可即时预览并保存 0% 至 30% 的面板透明度，默认 0%。透明度只作用于管理器弹窗底色。手动日间和夜间均使用实底。
-- 「设置 → 标签设置」可按当前组名、模型 ID、原条目标题和两级备注搜索。同组同名模型会显示 Key 序号，便于选中对应密钥的条目。新建或编辑标签时可在颜色旁选择色点、Claude、Gemini、DeepSeek、豆包、GPT、Grok 或 Qwen千问图标。颜色可单独调整，图标会显示在分组标题和标签选择列表中。长标签名称自动换行，编辑和删除按钮分别占位。底部操作仅用文字，宽度不足时整组换行。
+- 「设置 → 标签设置」可按当前组名、模型 ID、原条目标题和两级备注搜索。同组同名模型会显示 Key 序号，便于选中对应密钥的条目。新建或编辑标签时可在颜色旁选择色点、Claude、Gemini、DeepSeek、豆包、GPT、Grok、Qwen千问、GLM、Kimi 或 MiniMax 图标。颜色可单独调整，图标会显示在分组标题和标签选择列表中。长标签名称自动换行，编辑和删除按钮分别占位。底部操作仅用文字，宽度不足时整组换行。
 - 「检测」和「发送测试消息」直接请求指定站点。测试消息需要先选定表单中的 Key 和模型。
 - 「设置 → 数据」可配置入口、导出、导入与账户同步。导入可选择合并或替换，支持旧版数组和分组导出。账户冲突时可以使用账户数据、使用本机数据、合并或取消。合并保留独立副本，可选同名标签的颜色和图标。导出文件和账户存档包含密钥及已保存的附加请求标头，请按私有资料保存。
 
@@ -34,8 +36,8 @@ node --experimental-vm-modules --test tests/*.test.cjs
 node --test tests/*.browser.cjs
 ```
 
-本地通过 59 项 Node 回归和 71 项 Edge 浏览器测试。2.2.10 曾以 ST、TT 原生及旧 TT iframe 三种夹具验证了实际上游 Quick Reply API 与集合类。浏览器验收使用 ST、TT 和旧 TT iframe 的隔离夹具，覆盖拖动、触摸与边缘自动滚动、取消、保存失败重试、组内排序、重载与账户同步，以及 QR 入口切换、延迟加载和用户集合保护。既有编辑返回、分组展开、导入和长标签排版回归保持通过。视口包含 320px 手机、平板、横屏和桌面。手机和真实服务商尚待实测。原生安装无需酒馆助手，五个旧导入 JSON 对应历史脚本版本。
+本地回归使用 Node 和 Edge 浏览器。2.2.10 曾以 ST、TT 原生及旧 TT iframe 三种夹具验证了实际上游 Quick Reply API 与集合类。浏览器验收使用 ST、TT 和旧 TT iframe 的隔离夹具，覆盖拖动、触摸与边缘自动滚动、取消、保存失败重试、组内排序、重载与账户同步，以及 QR 入口切换、延迟加载和用户集合保护。既有编辑返回、分组展开、导入和长标签排版回归保持通过。视口包含 320px 手机、平板、横屏和桌面。手机和真实服务商尚待实测。原生安装无需酒馆助手，五个旧导入 JSON 对应历史脚本版本。
 
 ## 来源与许可证
 
-本项目源自 [samiytaa 的 API 管理器 2.1.1](https://github.com/samiytaa/ST-AllInOneFloatOrb/blob/e5ecd8c91547b6a4cb12a59915350e6edc240f98/ST-ApiManager/index-2.1.1.js)。2.2.0 的构建使用独立的管理器源码。仓库保留历史依赖的 [Vue MIT 许可证](vendor/Vue-LICENSE)、[Zod MIT 许可证](vendor/Zod-LICENSE) 、标签鲸鱼图标的 [DeepSeek Harness MIT 许可证](vendor/DeepSeek-Harness-LICENSE) 及 `tests/fixtures/` 中的 TT 和 jQuery 许可证。
+本项目源自 [samiytaa 的 API 管理器 2.1.1](https://github.com/samiytaa/ST-AllInOneFloatOrb/blob/e5ecd8c91547b6a4cb12a59915350e6edc240f98/ST-ApiManager/index-2.1.1.js)。2.2.0 的构建使用独立的管理器源码。仓库保留历史依赖的 [Vue MIT 许可证](vendor/Vue-LICENSE)、[Zod MIT 许可证](vendor/Zod-LICENSE) 、标签鲸鱼图标的 [DeepSeek Harness MIT 许可证](vendor/DeepSeek-Harness-LICENSE)、GLM、Kimi 和 MiniMax 图标的 [Lobe Icons MIT 许可证](vendor/Lobe-Icons-LICENSE) 及 `tests/fixtures/` 中的 TT 和 jQuery 许可证。

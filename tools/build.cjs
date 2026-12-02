@@ -4,7 +4,7 @@ const root = path.resolve(__dirname, '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n');
 const { version } = JSON.parse(read('manifest.json'));
 const sources = ['catalog.js', 'storage.js', 'extra-parameters.js', 'connection.js', 'form-fill.js', 'panel-editor.js', 'panel-theme.js', 'panel.js', 'entry-points.js', 'bootstrap.js'];
-const tagIconFiles = ['doubao.png', 'gpt.png', 'grok.png', 'qwen.svg'];
+const tagIconFiles = ['doubao.png', 'gpt.png', 'grok.png', 'qwen.svg', 'glm.svg', 'kimi.svg', 'minimax.svg'];
 const tagIconImages = Object.fromEntries(tagIconFiles.map(file => {
   const { name, ext } = path.parse(file);
   const type = ext === '.svg' ? 'image/svg+xml' : 'image/png';
