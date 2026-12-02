@@ -37,7 +37,7 @@ async function assertAlignedMarkers(pane, tab) {
       return { label: name.left - rail.right, center: box.left + box.width / 2 - rail.right,
         railGap: box.left - rail.right, labelGap: name.left - box.right,
         width: box.width, height: box.height, fontSize: parseFloat(css.fontSize), mask: css.maskImage, image: marker.matches('img'),
-        kimi: marker.classList.contains('catalog-tag-icon--kimi'), filter: css.filter };
+        themeAdjusted: marker.matches('.catalog-tag-icon--kimi, .catalog-tag-icon--glm'), filter: css.filter };
     }));
     assert.equal(metrics.length, alignmentGroups.length);
     const [dot, ...icons] = metrics;
@@ -51,7 +51,7 @@ async function assertAlignedMarkers(pane, tab) {
     for (const [index, icon] of icons.entries()) {
       if (index < 3) assert.notEqual(icon.mask, 'none');
       else assert.equal(icon.image, true);
-      if (icon.kimi) assert.equal(icon.filter === 'none', mode === 'light', 'Kimi lettering follows the surface');
+      if (icon.themeAdjusted) assert.equal(icon.filter === 'none', mode === 'light', 'the mark follows the surface');
       assert.ok(Math.abs(icon.width - icon.fontSize) < 0.1 && Math.abs(icon.height - icon.fontSize) < 0.1);
     }
   }
@@ -145,7 +145,9 @@ for (const mode of ['st', 'tt']) test(mode + ': tag icons can be created, change
     const icon = tag.locator('img.catalog-tag-icon--' + id);
     await icon.waitFor();
     assert.equal(await icon.getAttribute('alt'), '');
-    assert.ok((await icon.getAttribute('src')).startsWith('data:image/' + mime + ';base64,'));
+    const src = await icon.getAttribute('src');
+    assert.ok(src.startsWith('data:image/' + mime + ';base64,'));
+    if (id === 'glm') assert.match(Buffer.from(src.split(',')[1], 'base64').toString(), /<title>Z\.ai<\/title>/);
     assert.ok(Math.abs(await icon.evaluate(async image => {
       await image.decode();
       return image.naturalWidth / image.naturalHeight;

@@ -222,7 +222,7 @@ dialog.st-api-manager[data-nested]::backdrop { background: transparent; }
   mask: var(--catalog-tag-icon-shape) center / contain no-repeat;
 }
 .st-api-manager img.catalog-tag-icon { object-fit: contain; }
-.st-api-manager[data-catalog-theme="dark"] img:is(.catalog-tag-icon--gpt, .catalog-tag-icon--grok) {
+.st-api-manager[data-catalog-theme="dark"] img:is(.catalog-tag-icon--gpt, .catalog-tag-icon--grok, .catalog-tag-icon--glm) {
   filter: invert(.88);
 }
 .st-api-manager[data-catalog-theme="dark"] img.catalog-tag-icon--kimi {
