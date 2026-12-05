@@ -12,7 +12,7 @@ const source = ['catalog.js', 'connection.js']
   .map(file => fs.readFileSync(path.join(__dirname, '..', 'src', file), 'utf8')).join('\n')
   + '\nexport { createCatalogConnection };';
 
-async function fixture(mode, validate = () => {}) {
+async function fixture(mode, validate = () => {}, lazyParameters = false) {
   const calls = [];
   const context = vm.createContext({
     URL,
@@ -21,6 +21,20 @@ async function fixture(mode, validate = () => {}) {
   const module = new vm.SourceTextModule(source, {
     context,
     async importModuleDynamically(specifier) {
+      if (specifier === 'https://host.invalid/scripts/openai.js') {
+        assert.equal(mode, 'tt');
+        assert.equal(lazyParameters, true);
+        const shim = new vm.SyntheticModule(['getAdditionalParametersForSource'], function () {
+          this.setExport('getAdditionalParametersForSource', (settings, source, { create }) => {
+            assert.equal(source, 'custom');
+            assert.equal(create, false);
+            settings.additional_parameters_by_source ??= {};
+          });
+        }, { context });
+        await shim.link(() => { throw new Error('Unexpected import'); });
+        await shim.evaluate();
+        return shim;
+      }
       assert.equal(specifier, '/scripts/secrets.js');
       assert.equal(mode, 'st');
       const shim = new vm.SyntheticModule(['readSecretState'], function () {
@@ -38,8 +52,8 @@ async function fixture(mode, validate = () => {}) {
   const entry = Object.fromEntries(names.map(name => [name, 'old ' + name]));
   const sibling = { include_body: 'sibling body', exclude_body: 'sibling exclude', include_headers: 'sibling headers' };
   const settings = Object.fromEntries(names.map((name, i) => ['custom_' + name, legacy[i]]));
-  if (mode === 'tt') settings.additional_parameters_by_source = { custom: entry, openai: sibling };
-  const values = () => names.map(name => mode === 'tt' ? entry[name] : settings['custom_' + name]);
+  if (mode === 'tt' && !lazyParameters) settings.additional_parameters_by_source = { custom: entry, openai: sibling };
+  const values = () => names.map(name => mode === 'tt' ? settings.additional_parameters_by_source?.custom?.[name] : settings['custom_' + name]);
   const triggers = [];
   const makeTrigger = (id, value, options) => ({
     tagName: 'SELECT', value, options: options.map(value => ({ value })),
@@ -54,7 +68,7 @@ async function fixture(mode, validate = () => {}) {
 
   const host = {
     ...(mode === 'tt' ? { __TAURITAVERN__: {} } : {}),
-    document: { querySelector: query => controls[query] },
+    document: { location: { href: 'https://host.invalid/' }, querySelector: query => controls[query] },
     Event: class { constructor(type) { this.type = type; } },
     async fetch(url) {
       assert.equal(url, '/api/secrets/read');
@@ -100,6 +114,14 @@ for (const mode of ['st', 'tt']) {
     }
   });
 }
+
+test('TT Apply initializes the same missing parameter store that the native popup reads', async () => {
+  const f = await fixture('tt', () => ({ excludeBody: ['top_p'] }), true);
+  const result = await f.manager.apply({ ...row, extra });
+  assert.deepEqual(f.values(), filled);
+  assert.deepEqual(names.map(name => f.settings['custom_' + name]), f.legacy);
+  assert.ok(result.includes('\u5df2\u5199\u5165 1 \u4e2a\u6392\u9664\u9879'));
+});
 
 test('invalid extra parameters abort custom Apply before secrets and settings are touched', async () => {
   const f = await fixture('st', () => { throw new Error('invalid parameters'); });

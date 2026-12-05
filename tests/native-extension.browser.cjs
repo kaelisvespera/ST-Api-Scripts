@@ -249,7 +249,7 @@ for (const mode of ['st', 'tt']) {
     const record = (key, model) => created.find(row => row.key === key && row.model === model);
     const apply = async (row, expectedCount) => {
       await exactButton(rows.locator('xpath=self::*[@data-entry-id="' + row.id + '"]'), '应用').click();
-      await expectText(panel, '已应用并发起原生连接。');
+      await panel.getByText(/^已应用并发起原生连接。/).waitFor();
       await tab.waitForFunction(count => window.nativeRequests.length === count, expectedCount);
       const request = await tab.evaluate(() => window.nativeRequests.at(-1));
       assert.equal(request.source, 'custom');

@@ -35,7 +35,7 @@ async function parseEntryExtraYaml(host, extra, requested) {
 }
 
 async function validateEntryExtraYaml(host, extra) {
-  await parseEntryExtraYaml(host, extra, entryExtraFields);
+  return parseEntryExtraYaml(host, extra, entryExtraFields);
 }
 
 // The supported editors manage connection, model, and request-envelope fields separately.

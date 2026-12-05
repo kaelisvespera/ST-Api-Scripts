@@ -1,6 +1,6 @@
 # ST-Api-Scripts
 
-SillyTavern（ST）与 TauriTavern（TT）的 API 配置管理器。本文对应 **2.2.38**。
+SillyTavern（ST）与 TauriTavern（TT）的 API 配置管理器。本文对应 **2.2.39**。
 
 ## 使用
 

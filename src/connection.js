@@ -23,6 +23,13 @@ function createCatalogConnection(host, context, storage) {
     else element.dispatchEvent(new host.Event('change', { bubbles: true }));
   }
   const customParameterFields = { includeBody: 'include_body', excludeBody: 'exclude_body', includeHeaders: 'include_headers' };
+  async function prepareCustomParameterStore(settings) {
+    if (!host.__TAURITAVERN__ || settings.additional_parameters_by_source !== undefined) return;
+    // TT initializes this store lazily, including when the native parameters popup opens.
+    // When absent, ask the host to create its store instead of writing to unused flat fields.
+    const module = await import(new URL('/scripts/openai.js', doc.location.href).href);
+    module.getAdditionalParametersForSource?.(settings, 'custom', { create: false });
+  }
   function setCustomAdditionalParameters(settings, extra, fields = Object.keys(customParameterFields)) {
     const parameters = Object.fromEntries(fields.map(field => [customParameterFields[field], extra?.[field] ?? '']));
     const perSource = settings.additional_parameters_by_source;
@@ -108,6 +115,9 @@ function createCatalogConnection(host, context, storage) {
     try { active = (await metadata(provider)).find(item => item.active); }
     catch { return; } // Saving the catalog still succeeds; Apply can explicitly sync it later.
     if (active?.id !== boundId || !matchesConnection()) return;
+    try { await prepareCustomParameterStore(settings); }
+    catch { return; }
+    if (!matchesConnection()) return;
 
     setCustomAdditionalParameters(settings, row.extra, fields);
     context.saveSettingsDebounced();
@@ -117,9 +127,10 @@ function createCatalogConnection(host, context, storage) {
     if (!provider) throw new Error('当前酒馆适配暂不支持应用此来源，请在酒馆原生连接页配置。');
     if (!row.key.trim()) throw new Error('这条配置没有密钥，请先填写，以免误用酒馆里已有的密钥。');
     if (!row.model.trim()) throw new Error('这条配置没有模型，请先选择或填写模型。');
+    let exclusionCount = 0;
     if (row.source === 'custom') {
       endpointUrl(row.url);
-      if (row.extra) await validateEntryExtraYaml(host, row.extra);
+      if (row.extra) exclusionCount = (await validateEntryExtraYaml(host, row.extra))?.excludeBody?.length ?? 0;
     }
     const settings = context.chatCompletionSettings;
     const api = $('#main_api');
@@ -132,6 +143,7 @@ function createCatalogConnection(host, context, storage) {
     if (source?.tagName === 'SELECT' && ![...source.options].some(option => option.value === row.source)) {
       throw new Error('此宿主的连接页没有所选聊天补全来源。');
     }
+    if (row.source === 'custom') await prepareCustomParameterStore(settings);
     const id = await bind(provider, row);
     const known = await metadata(provider);
     if (!known.some(item => item.id === id && item.active)) {
@@ -182,7 +194,8 @@ function createCatalogConnection(host, context, storage) {
     try { await storage.setConnectionState({ bindings, appliedRowId, appliedGroupId }); }
     catch { saved = false; }
     const result = requested ? '已应用并发起原生连接。' : '配置已应用，可在酒馆连接页连接。';
-    return result + (saved ? '' : '本次应用状态未能保存。');
+    const exclusions = row.source !== 'custom' ? '' : exclusionCount ? '已写入 ' + exclusionCount + ' 个排除项。' : '此配置没有保存排除项。';
+    return result + exclusions + (saved ? '' : '本次应用状态未能保存。');
   }
   return {
     apply: (row, groupId = null) => serial(() => apply(row, groupId)),

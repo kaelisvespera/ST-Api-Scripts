@@ -59,6 +59,7 @@ for (const mode of ['st', 'tt']) test(mode + ': editing and applying native cust
   }, mode);
   await exactButton(editCard(row.id), '应用').click();
   await main.getByText(/已应用并发起原生连接/).waitFor();
+  await main.getByText(/\u5df2\u5199\u5165 1 \u4e2a\u6392\u9664\u9879/).waitFor();
   assert.deepEqual(await nativeValues(), Object.values(extra));
   // A second save of the active configuration should update the native settings without reconnecting.
   const connectionsBeforeEdit = await tab.evaluate(() => nativeRequests.length);

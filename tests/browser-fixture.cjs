@@ -70,6 +70,7 @@ async function withBrowser(mode, callback, pageOptions = {}) {
         const settings = {
           chat_completion_source:hostConnection.source, custom_url:hostConnection.url,
           custom_model:hostConnection.model, openai_model:hostConnection.model,
+          ...(mode === 'tt' ? { additional_parameters_by_source: {} } : {}),
         };
         const listeners = [];
         window.fixtureEmit = async payload => {
