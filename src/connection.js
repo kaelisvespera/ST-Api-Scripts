@@ -1,4 +1,4 @@
-// Host writes are reachable only from explicit Apply.
+// Apply selects the connection; saving edited parameters can update the already-active connection.
 function createCatalogConnection(host, context, storage) {
   const sources = {
     custom: { key: 'api_key_custom', field: 'custom_model', controls: ['#custom_model_id', '#model_custom_select'] },
@@ -22,12 +22,9 @@ function createCatalogConnection(host, context, storage) {
     if (typeof host.$ === 'function') host.$(element).trigger('change');
     else element.dispatchEvent(new host.Event('change', { bubbles: true }));
   }
-  function setCustomAdditionalParameters(settings, extra) {
-    const parameters = {
-      include_body: extra?.includeBody ?? '',
-      exclude_body: extra?.excludeBody ?? '',
-      include_headers: extra?.includeHeaders ?? '',
-    };
+  const customParameterFields = { includeBody: 'include_body', excludeBody: 'exclude_body', includeHeaders: 'include_headers' };
+  function setCustomAdditionalParameters(settings, extra, fields = Object.keys(customParameterFields)) {
+    const parameters = Object.fromEntries(fields.map(field => [customParameterFields[field], extra?.[field] ?? '']));
     const perSource = settings.additional_parameters_by_source;
     if (perSource && typeof perSource === 'object' && !Array.isArray(perSource)) {
       // TT 2.4 stores overrides per chat completion source and custom API format.
@@ -36,7 +33,7 @@ function createCatalogConnection(host, context, storage) {
       if (existing && typeof existing === 'object' && !Array.isArray(existing)) {
         Object.assign(existing, parameters);
       } else {
-        perSource.custom = parameters;
+        perSource.custom = { include_body: '', exclude_body: '', include_headers: '', ...parameters };
       }
       return;
     }
@@ -88,6 +85,32 @@ function createCatalogConnection(host, context, storage) {
     if (digest) bindings[digest] = id;
     else ephemeral.set(localKey(provider, row.key), id);
     return id;
+  }
+  async function syncEditedParameters(previous, row) {
+    if (row?.id !== appliedRowId || row?.source !== 'custom' || previous?.source !== 'custom' ||
+        ['url', 'model', 'key'].some(field => previous[field] !== row[field])) return;
+    const fields = Object.keys(customParameterFields).filter(field =>
+      (previous.extra?.[field] ?? '') !== (row.extra?.[field] ?? ''));
+    if (!fields.length || typeof context.saveSettingsDebounced !== 'function') return;
+
+    const settings = context.chatCompletionSettings;
+    const matchesConnection = () => context.mainApi === 'openai' && settings?.chat_completion_source === 'custom' &&
+      settings.custom_url === row.url && settings.custom_model === row.model &&
+      (!settings.additional_parameters_by_source || !settings.custom_api_format || settings.custom_api_format === 'openai_compat');
+    if (!matchesConnection()) return;
+
+    // The saved row can remain highlighted after a manual native key switch. Check read-only.
+    const provider = sources.custom;
+    const digest = await fingerprint(provider, row.key);
+    const boundId = digest ? bindings[digest] : ephemeral.get(localKey(provider, row.key));
+    if (!boundId) return;
+    let active;
+    try { active = (await metadata(provider)).find(item => item.active); }
+    catch { return; } // Saving the catalog still succeeds; Apply can explicitly sync it later.
+    if (active?.id !== boundId || !matchesConnection()) return;
+
+    setCustomAdditionalParameters(settings, row.extra, fields);
+    context.saveSettingsDebounced();
   }
   async function apply(row, groupId) {
     const provider = Object.hasOwn(sources, row.source) ? sources[row.source] : undefined;
@@ -163,6 +186,7 @@ function createCatalogConnection(host, context, storage) {
   }
   return {
     apply: (row, groupId = null) => serial(() => apply(row, groupId)),
+    syncEditedParameters: (previous, row) => serial(() => syncEditedParameters(previous, row)),
     activeRowId: () => appliedRowId,
     activeGroupId: () => appliedGroupId,
   };

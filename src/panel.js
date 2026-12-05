@@ -728,7 +728,7 @@ function mountCatalogPanel(host, storage, connection) {
     pane.open();
   }
   const edit = (rows, afterSave) => openCatalogEditor({
-    host, storage, popup, make, button, fieldInput, closeButton, run, refresh, groupMarker,
+    host, storage, connection, popup, make, button, fieldInput, closeButton, run, refresh, groupMarker,
   }, rows, afterSave);
 
   function settings(event) {

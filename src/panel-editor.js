@@ -1,7 +1,7 @@
 // The old editor groups a site's credentials and models in one dialog. The
 // draft tracks model rows per credential so saving cannot combine their IDs.
 function openCatalogEditor(ui, rows, afterSave) {
-  const { host, storage, popup, make, button, fieldInput, closeButton, run, refresh, groupMarker } = ui;
+  const { host, storage, connection, popup, make, button, fieldInput, closeButton, run, refresh, groupMarker } = ui;
   const original = rows[0];
   const pane = popup(original ? '编辑 API 配置' : '添加 API 配置', 'large');
   const form = make('form', 'st-native-api-form');
@@ -482,7 +482,10 @@ function openCatalogEditor(ui, rows, afterSave) {
           }
         }
       }
+      const activeId = connection.activeRowId();
+      const previous = rows.find(row => row.id === activeId);
       await storage.update(updateCatalog);
+      if (previous) await connection.syncEditedParameters(previous, storage.catalog.entries.find(row => row.id === activeId));
     }, '已保存配置。', () => {
       refresh();
       pane.dialog.close();

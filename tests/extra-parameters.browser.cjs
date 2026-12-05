@@ -7,7 +7,7 @@ const exactButton = (pane, name) => pane.getByRole('button', { name, exact: true
 
 for (const mode of ['st', 'tt']) test(mode + ': editing and applying native custom extra parameters', {
   timeout: 30000,
-}, () => withBrowser(mode, async ({ tab, open, stores, flush, origin, assertConnection }) => {
+}, () => withBrowser(mode, async ({ tab, open, stores, flush, origin, assertConnection, secretCalls, secrets }) => {
   const row = {
     id: 'extra-example', name: '附加参数示例', site: '合成站点', source: 'custom',
     model: 'extra-fixture-model', url: origin + '/compatible/v1', key: 'extra-fixture-key', groupIds: [],
@@ -60,6 +60,31 @@ for (const mode of ['st', 'tt']) test(mode + ': editing and applying native cust
   await exactButton(editCard(row.id), '应用').click();
   await main.getByText(/已应用并发起原生连接/).waitFor();
   assert.deepEqual(await nativeValues(), Object.values(extra));
+  // A second save of the active configuration should update the native settings without reconnecting.
+  const connectionsBeforeEdit = await tab.evaluate(() => nativeRequests.length);
+  const renamedExclusions = '["presence_penalty", "frequency_penalty", "top_p"]';
+  const editExclusion = async (id, value) => {
+    await exactButton(editCard(id), '\u7f16\u8f91').click();
+    await editor.getByText('\u9644\u52a0\u53c2\u6570', { exact: true }).click();
+    await exclusion.fill(value);
+    await exactButton(editor, '\u4fdd\u5b58').click();
+    await editor.waitFor({ state: 'hidden' });
+  };
+  await editExclusion(row.id, renamedExclusions);
+  assert.deepEqual(await nativeValues(), [extra.includeBody, renamedExclusions, extra.includeHeaders]);
+  assert.equal(await tab.evaluate(() => nativeRequests.length), connectionsBeforeEdit);
+  await editExclusion(row.id, '');
+  assert.deepEqual(await nativeValues(), [extra.includeBody, '', extra.includeHeaders]);
+
+  // A manually selected native key can share the same model and endpoint.
+  const storedKeys = secrets.get('api_key_custom');
+  for (const key of storedKeys) key.active = key.id === 'original-secret';
+  const callsBeforeEdit = secretCalls.length;
+  await editExclusion(row.id, renamedExclusions);
+  assert.deepEqual(await nativeValues(), [extra.includeBody, '', extra.includeHeaders]);
+  assert.deepEqual(secretCalls.slice(callsBeforeEdit), [{ action: 'read' }]);
+  assert.equal(await tab.evaluate(() => nativeRequests.length), connectionsBeforeEdit);
+
   await exactButton(editCard(other.id), '应用').click();
   await tab.waitForFunction(model => hostConnection.model === model, other.model);
   assert.deepEqual(await nativeValues(), ['', '', '']);
