@@ -11,9 +11,13 @@ function mountCatalogFormFill(host, showPicker) {
     + '#api_settings, #api_connections, #extensions_url, #extensions_api_key, #custom_api_url_text, '
     + '#api_key_custom, #api_key_openai, #api_key_deepseek, #api_key_makersuite, [inert], [aria-hidden="true"]';
   const myriadKnotsVectorScope = 'details#qqj-settings-vector-api.qqj-vector-api-settings';
+  const loreModelGroup = '.lr-semantic form.lr-form > .lr-model-group';
+  const loreDisclosure = '.lr-semantic form.lr-form > details.lr-disclosure';
+  const loreRoutingForm = '.lr-routing form.lr-form';
+  const loreKeyArea = loreModelGroup + ' > .lr-grid > label.lr-field > textarea.lr-control';
   const scopeSelector = 'form, fieldset, dialog, [role="form"], [role="dialog"], .popup, .inline-drawer-content, '
     + '[data-extension], [data-extension-id], [data-extension-name], [data-plugin], [data-plugin-id], [data-plugin-name], '
-    + myriadKnotsVectorScope;
+    + [myriadKnotsVectorScope, loreModelGroup, loreDisclosure].join(', ');
   const fieldLabels = { url: 'API 地址', key: 'API Key', model: '模型名', includeBody: '附加参数', excludeBody: '排除参数' };
   const extraKinds = ['includeBody', 'excludeBody'];
   const watchedRoots = new WeakSet();
@@ -28,6 +32,11 @@ function mountCatalogFormFill(host, showPicker) {
 
   function scopeTitle(scope) {
     if (scope?.matches?.(myriadKnotsVectorScope)) return '千千结 · 向量配置';
+    if (scope?.matches?.(loreModelGroup + ', ' + loreDisclosure)) {
+      const title = scope.querySelector(':scope > h3, :scope > summary > span')?.textContent.trim();
+      return title ? 'LoreRouter · ' + title : 'LoreRouter';
+    }
+    if (scope?.matches?.(loreRoutingForm)) return 'LoreRouter · 规则路由';
     return accessibleLabel(scope) || accessibleLabel(scope?.closest?.('dialog, [role="dialog"]'));
   }
 
@@ -44,11 +53,13 @@ function mountCatalogFormFill(host, showPicker) {
   }
 
   function fieldKind(input) {
-    if (!(input instanceof Input) || input.ownerDocument !== doc || !input.isConnected ||
-      !['text', 'url', 'password'].includes(input.type) || input.matches(':disabled') || input.readOnly ||
-      insideExcluded(input) || input.getClientRects().length === 0 ||
-      input.checkVisibility?.({ checkOpacity: true, checkVisibilityCSS: true }) === false ||
-      realm.getComputedStyle(input).visibility !== 'visible') return undefined;
+    const keyArea = setTextAreaValue && input instanceof TextArea && input.matches(loreKeyArea);
+    if ((!keyArea && (!(input instanceof Input) || !['text', 'url', 'password'].includes(input.type))) ||
+      input.ownerDocument !== doc || !input.isConnected || input.matches(':disabled') || input.readOnly ||
+      insideExcluded(input) || !visible(input)) return undefined;
+    // The Decision key is a textarea inside a label. Read only its separate caption.
+    if (keyArea) return input.previousElementSibling?.matches('span') &&
+      input.previousElementSibling.textContent.trim() === 'API Key' ? 'key' : undefined;
 
     const labelRoot = input.getRootNode();
     const labelledBy = (input.getAttribute('aria-labelledby') ?? '').trim().split(/\s+/)
@@ -87,7 +98,7 @@ function mountCatalogFormFill(host, showPicker) {
     const kind = fieldKind(input);
     if (!kind) return [];
     if (!scope) return kind === 'url' || kind === 'key' ? [{ input, kind }] : [];
-    const candidates = [...scope.querySelectorAll('input')]
+    const candidates = [...scope.querySelectorAll(scope.matches?.(loreModelGroup) ? 'input, textarea.lr-control' : 'input')]
       .filter(field => scopeOf(field) === scope && field.form === input.form)
       .map(field => ({ input: field, kind: fieldKind(field) })).filter(field => field.kind);
     const namedApi = /\bapi\b/i.test(scopeTitle(scope));
@@ -202,6 +213,21 @@ function mountCatalogFormFill(host, showPicker) {
     return result;
   }
 
+  function loreDecisionUrl(url, row) {
+    const path = url.pathname.replace(/\/+$/, '');
+    // LoreRouter chooses the chat protocol only for a complete chat/completions URL.
+    // Keep dedicated Decision and SystemOne endpoints in their native protocols.
+    if (/\/(?:decisions|systemone)$/i.test(path) || /^subq-/i.test(row.model)) return url.href;
+    const google = row.source === 'makersuite' || url.hostname === 'generativelanguage.googleapis.com';
+    if (google && (!path || /\/v1(?:beta|alpha)?$/i.test(path))) {
+      url.pathname = (path || '/v1beta') + '/decisions';
+    } else if (!path || /\/v\d+(?:\.\d+)?(?:\/openai)?$|\/openai$|\/chat\/completions$/i.test(path)) {
+      if (url.search || url.hash) throw new Error('LoreRouter 的 Decision 对话接口需要不带查询参数或片段的地址。');
+      url.pathname = /\/chat\/completions$/i.test(path) ? path : (path || '/v1') + '/chat/completions';
+    }
+    return url.href;
+  }
+
   async function fill(input, scope, parent, form, fields, modelTarget, extraTargets, row) {
     const sameTarget = field => field.isConnected && scopeOf(field) === scope &&
       field.form === form && scopeParent(input, scope) === parent;
@@ -215,6 +241,8 @@ function mountCatalogFormFill(host, showPicker) {
     };
     verifyCredentialTargets();
 
+    const decision = scope?.matches?.(loreModelGroup) &&
+      /^Decision\b/i.test(scope.querySelector(':scope > h3')?.textContent.trim());
     const assignments = fields.map(field => {
       let value;
       if (field.kind === 'url') {
@@ -223,11 +251,15 @@ function mountCatalogFormFill(host, showPicker) {
         if ([...url.searchParams.keys()].some(param => /^(?:key|api[_-]?(?:key|token)|access[_-]?token|token|password|secret)$/i.test(param))) {
           throw new Error('请把 URL 中的密钥参数移到 API 密钥栏。');
         }
+        if (decision) value = loreDecisionUrl(url, row);
       } else {
         value = row.key;
         if (!value.trim() || /[\r\n]/.test(value)) throw new Error('请选择有有效 API Key 的配置。');
+        if (field.input instanceof TextArea && /[,;]/.test(value)) {
+          throw new Error('LoreRouter 会拆分含有逗号或分号的密钥，请选择单个 API Key。');
+        }
       }
-      return { ...field, value, setter: setValue };
+      return { ...field, value, setter: field.input instanceof TextArea ? setTextAreaValue : setValue };
     });
     if (row.extra && extraTargets.size) {
       const extraFields = extraKinds.filter(kind => extraTargets.has(kind));
@@ -278,7 +310,7 @@ function mountCatalogFormFill(host, showPicker) {
       root.addEventListener('focusin', activateField, true);
     }
     if (path.some(node => node.matches?.(ownUI))) return;
-    const input = path.find(node => node instanceof Input);
+    const input = path.find(node => node instanceof Input || node instanceof TextArea);
     if (event.type === 'click' && !input) return;
     const kind = fieldKind(input);
     if (current?.input === input && current?.button.isConnected && kind) return;
@@ -329,12 +361,14 @@ function mountCatalogFormFill(host, showPicker) {
         extraFields: extraKinds.filter(kind => extraTargets.has(kind)),
         scopeLabel,
         fill: row => fill(input, scope, parent, form, fields, modelTarget, extraTargets, row),
-        afterFill: scope?.matches?.(myriadKnotsVectorScope) ? () => {
+        afterFill: scope?.matches?.([myriadKnotsVectorScope, loreModelGroup, loreDisclosure, loreRoutingForm].join(', ')) ? () => {
           // Removing the injected row on the next focus can move Save during a tap.
           button.remove();
           if (current?.button === button) current = undefined;
-          const save = scope.querySelector(':scope > .settings-sub-body > .qqj-vector-actions > button');
-          if (save?.textContent.trim() === '保存') save.focus();
+          if (scope.matches(myriadKnotsVectorScope)) {
+            const save = scope.querySelector(':scope > .settings-sub-body > .qqj-vector-actions > button');
+            if (save?.textContent.trim() === '保存') save.focus();
+          } else form?.querySelector(':scope > .lr-actions > button[type="submit"]')?.focus({ preventScroll: true });
         } : undefined,
       });
     });

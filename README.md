@@ -1,6 +1,11 @@
 # ST-Api-Scripts
 
-SillyTavern（ST）与 TauriTavern（TT）的 API 配置管理器。本文对应 **2.2.39**。
+SillyTavern（ST）与 TauriTavern（TT）的 API 配置管理器。本文对应 **2.2.40**。
+
+## 最近更新
+
+- **2.2.40**　在 LoreRouter 的规则路由、Rerank 重排、Decision 情境判断或意图拆解里，点该组的 API 地址或 Key，再点「填入 API」。选好配置后，该组的地址、模型 ID 和密钥会一起填好。Decision 使用常见的 OpenAI 兼容地址时会自动补全对话端点。检查后点 LoreRouter 的「保存模型设置」或「保存检索设置」。
+- **2.2.39**　在 TT 首次使用原生附加参数时，管理器会初始化参数存储，随后即可应用和编辑当前连接的参数。
 
 ## 使用
 
