@@ -14,10 +14,13 @@ function mountCatalogFormFill(host, showPicker) {
   const loreModelGroup = '.lr-semantic form.lr-form > .lr-model-group';
   const loreDisclosure = '.lr-semantic form.lr-form > details.lr-disclosure';
   const loreRoutingForm = '.lr-routing form.lr-form';
+  const oracleDirect = '#so-window #so-direct-fields';
+  const oracleDraft = '#so-window .so-set-connnew[data-so-conn-only="profile"]';
+  const oracleScope = oracleDirect + ', ' + oracleDraft;
   const loreKeyArea = loreModelGroup + ' > .lr-grid > label.lr-field > textarea.lr-control';
   const scopeSelector = 'form, fieldset, dialog, [role="form"], [role="dialog"], .popup, .inline-drawer-content, '
     + '[data-extension], [data-extension-id], [data-extension-name], [data-plugin], [data-plugin-id], [data-plugin-name], '
-    + [myriadKnotsVectorScope, loreModelGroup, loreDisclosure].join(', ');
+    + [myriadKnotsVectorScope, loreModelGroup, loreDisclosure, oracleScope].join(', ');
   const fieldLabels = { url: 'API 地址', key: 'API Key', model: '模型名', includeBody: '附加参数', excludeBody: '排除参数' };
   const extraKinds = ['includeBody', 'excludeBody'];
   const watchedRoots = new WeakSet();
@@ -31,6 +34,9 @@ function mountCatalogFormFill(host, showPicker) {
   }
 
   function scopeTitle(scope) {
+    if (scope?.matches?.(oracleScope)) return scope.matches(oracleDirect)
+      ? '故事神谕 · 直连'
+      : '故事神谕 · 新建连接存档';
     if (scope?.matches?.(myriadKnotsVectorScope)) return '千千结 · 向量配置';
     if (scope?.matches?.(loreModelGroup + ', ' + loreDisclosure)) {
       const title = scope.querySelector(':scope > h3, :scope > summary > span')?.textContent.trim();
@@ -60,6 +66,14 @@ function mountCatalogFormFill(host, showPicker) {
     // The Decision key is a textarea inside a label. Read only its separate caption.
     if (keyArea) return input.previousElementSibling?.matches('span') &&
       input.previousElementSibling.textContent.trim() === 'API Key' ? 'key' : undefined;
+
+    const oracle = input.closest(oracleScope);
+    if (oracle) {
+      const expectedPrefix = oracle.matches(oracleDirect) ? 'so-' : 'so-conn-new-';
+      if (input.id === expectedPrefix + 'endpoint' && ['url', 'text'].includes(input.type)) return 'url';
+      if (input.id === expectedPrefix + 'apikey' && input.type === 'password') return 'key';
+      return undefined;
+    }
 
     const labelRoot = input.getRootNode();
     const labelledBy = (input.getAttribute('aria-labelledby') ?? '').trim().split(/\s+/)
@@ -138,6 +152,8 @@ function mountCatalogFormFill(host, showPicker) {
       if (field.type !== 'text' || field.matches(':disabled') || field.readOnly || insideExcluded(field) ||
         scopeOf(field) !== scope || field.form !== form || fields.some(({ input }) => input === field) ||
         !visible(field)) return false;
+
+      if (scope.matches?.(oracleScope)) return field.id === (scope.matches(oracleDirect) ? 'so-model' : 'so-conn-new-model');
 
       const captions = [accessibleLabel(field, controlLabelText), ...[...field.labels ?? []].map(controlLabelText),
         adjacentCaption(field.previousElementSibling, field, scope),
@@ -361,14 +377,14 @@ function mountCatalogFormFill(host, showPicker) {
         extraFields: extraKinds.filter(kind => extraTargets.has(kind)),
         scopeLabel,
         fill: row => fill(input, scope, parent, form, fields, modelTarget, extraTargets, row),
-        afterFill: scope?.matches?.([myriadKnotsVectorScope, loreModelGroup, loreDisclosure, loreRoutingForm].join(', ')) ? () => {
+        afterFill: scope?.matches?.([myriadKnotsVectorScope, loreModelGroup, loreDisclosure, loreRoutingForm, oracleScope].join(', ')) ? () => {
           // Removing the injected row on the next focus can move Save during a tap.
           button.remove();
           if (current?.button === button) current = undefined;
           if (scope.matches(myriadKnotsVectorScope)) {
             const save = scope.querySelector(':scope > .settings-sub-body > .qqj-vector-actions > button');
             if (save?.textContent.trim() === '保存') save.focus();
-          } else form?.querySelector(':scope > .lr-actions > button[type="submit"]')?.focus({ preventScroll: true });
+          } else if (!scope.matches(oracleScope)) form?.querySelector(':scope > .lr-actions > button[type="submit"]')?.focus({ preventScroll: true });
         } : undefined,
       });
     });
