@@ -1,17 +1,25 @@
 # ST-Api-Scripts
 
-SillyTavern（ST）与 TauriTavern（TT）的 API 配置管理器。本文对应 **2.2.41**。
+SillyTavern（ST）与 TauriTavern（TT）的 API 配置管理器。当前版本 **2.2.42**。
 
 ## 最近更新
 
-- **2.2.41**：故事神谕现在可一键填入端点、API 密钥和模型。直连设置随填随保存；新建连接存档仍需在神谕中命名并保存。不切换酒馆主连接。
-- **2.2.40**　在 LoreRouter 的规则路由、Rerank 重排、Decision 情境判断或意图拆解里，点该组的 API 地址或 Key，再点「填入 API」。选好配置后，该组的地址、模型 ID 和密钥会一起填好。Decision 使用常见的 OpenAI 兼容地址时会自动补全对话端点。检查后点 LoreRouter 的「保存模型设置」或「保存检索设置」。
+- **2.2.42**　首次打开时，输入发布者提供的插件密码即可解锁。当前页面内可以反复打开，刷新后需重新输入。原安装地址和已有配置不变。
+- **2.2.41**　故事神谕现在可一键填入端点、API 密钥和模型。直连设置随填随保存，新建连接存档仍需在神谕中命名并保存。不切换酒馆主连接。
+
+## 安装与解锁
+
+在「扩展 → 安装扩展」中使用 [原仓库地址](https://github.com/kaelisvespera/ST-Api-Scripts)。已安装原生扩展的用户可直接更新。升级前请先向发布者领取密码，停用旧版酒馆助手脚本，更新后刷新酒馆。
+
+打开魔法棒里的「API 管理」，或执行 `/st-api-manager`。输入完整的插件密码，保留连字符，点击「解锁」或按回车。请勿在这里填写 API Key。首次使用「填入 API」前，请先解锁一次管理器。若选择「取消」，稍后可从同一入口重试。
+
+插件在当前设备解密安装包，不上传或保存解锁密码。密码保护本版插件的启动，已有的酒馆存档和导出文件仍沿用原格式，请妥善保管。旧版本不会自动加锁。
 
 ## 使用
 
 已核对 TT 2.5.1 的扩展存储和聊天补全接口。管理器跳过 MCP 服务器编辑表单，其中的请求头和凭据由 TT 管理。原有配置可继续使用。
 
-原生扩展通过酒馆的「扩展 → 安装扩展」安装，地址为 [kaelisvespera/ST-Api-Scripts](https://github.com/kaelisvespera/ST-Api-Scripts)。升级时先停用旧 API 管理器脚本，再刷新酒馆。通过魔法棒扩展菜单的「API 管理」打开，也可使用 `/st-api-manager`。在「设置 → 数据 → 入口设置」选择魔法棒、QR（Quick Reply）或同时启用。QR 使用酒馆的 Quick Reply 功能；该功能不可用或未启用时，魔法棒入口会保留。
+在「设置 → 数据 → 入口设置」选择魔法棒、QR（Quick Reply）或同时启用。解锁前会保留魔法棒入口。解锁后按已保存的设置显示，Quick Reply 不可用时仍可使用魔法棒。
 
 - 主面板提供「API 管理」「检测」和「设置」，配置按标签折叠展示。每个分组和「未分类」的展开状态保存在当前酒馆，重启后恢复。通过「API 管理」可新增或编辑一个站点的多把 Key 和多个模型。点击遮罩返回上一级。在主面板点击遮罩会退出管理器。
 - 主面板搜索支持模型 ID、原条目标题、模型备注和密钥备注。只显示命中的配置及其标签分组，清空搜索恢复原来的折叠状态。
@@ -31,18 +39,8 @@ SillyTavern（ST）与 TauriTavern（TT）的 API 配置管理器。本文对应
 
 2.2.2 移除了编辑页的 Key 轮换开关和聊天时自动换 Key。配置编辑、导入、同步和模型拉取只管理目录。
 
-## 数据与验证
-
-旧站点、分组和密钥池按独立条目迁移。原始存档和旧账户快照保留，可用于回退；新版编辑不会写回旧快照。实现和恢复方式见 [架构与实现](docs/架构与实现.md)。
-
-```sh
-node tools/build.cjs
-node --experimental-vm-modules --test tests/*.test.cjs
-node --test tests/*.browser.cjs
-```
-
-本地回归使用 Node 和 Edge 浏览器。2.2.10 曾以 ST、TT 原生及旧 TT iframe 三种夹具验证了实际上游 Quick Reply API 与集合类。浏览器验收使用 ST、TT 和旧 TT iframe 的隔离夹具，覆盖拖动、触摸与边缘自动滚动、取消、保存失败重试、组内排序、重载与账户同步，以及 QR 入口切换、延迟加载和用户集合保护。既有编辑返回、分组展开、导入和长标签排版回归保持通过。视口包含 320px 手机、平板、横屏和桌面。手机和真实服务商尚待实测。原生安装无需酒馆助手，五个旧导入 JSON 对应历史脚本版本。
+旧站点、分组和密钥池按独立条目迁移。原始存档和旧账户快照保留，可用于回退。新版编辑不会写回旧快照。
 
 ## 来源与许可证
 
-本项目源自 [samiytaa 的 API 管理器 2.1.1](https://github.com/samiytaa/ST-AllInOneFloatOrb/blob/e5ecd8c91547b6a4cb12a59915350e6edc240f98/ST-ApiManager/index-2.1.1.js)。2.2.0 的构建使用独立的管理器源码。仓库保留历史依赖的 [Vue MIT 许可证](vendor/Vue-LICENSE)、[Zod MIT 许可证](vendor/Zod-LICENSE) 、标签鲸鱼图标的 [DeepSeek Harness MIT 许可证](vendor/DeepSeek-Harness-LICENSE)、GLM、Kimi 和 MiniMax 图标的 [Lobe Icons MIT 许可证](vendor/Lobe-Icons-LICENSE) 及 `tests/fixtures/` 中的 TT 和 jQuery 许可证。
+本项目源自 [samiytaa 的 API 管理器 2.1.1](https://github.com/samiytaa/ST-AllInOneFloatOrb/blob/e5ecd8c91547b6a4cb12a59915350e6edc240f98/ST-ApiManager/index-2.1.1.js)。自 2.2.0 起使用独立的管理器实现。保留历史依赖 [Vue](vendor/Vue-LICENSE)、[Zod](vendor/Zod-LICENSE)，标签图标 [DeepSeek Harness](vendor/DeepSeek-Harness-LICENSE)、[Lobe Icons](vendor/Lobe-Icons-LICENSE)，以及本地解锁所用 [Noble Hashes](vendor/Noble-Hashes-LICENSE)、[Noble Ciphers](vendor/Noble-Ciphers-LICENSE) 的许可证。
